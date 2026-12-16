@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.zip
+ota.zip
+payload.bin
+images/
+erofs-*/
+*.tmp

@@ -1,0 +1,83 @@
+name: getpif
+
+on:
+  workflow_dispatch:
+    inputs:
+      ota_url:
+        description: 'Full OTA zip URL'
+        required: false
+        default: 'https://android.googleapis.com/packages/ota-api/package/757474ae29e5566b1dbf8970c03011f4687712fc.zip'
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: write
+
+env:
+  OTA_URL: ${{ inputs.ota_url || vars.OTA_URL || 'https://android.googleapis.com/packages/ota-api/package/757474ae29e5566b1dbf8970c03011f4687712fc.zip' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install filesystem tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq e2fsprogs autoconf automake libtool pkg-config liblz4-dev liblzma-dev
+
+      - name: Build erofs-utils 1.8.5
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/erofs-utils.tar.gz \
+            https://github.com/erofs/erofs-utils/archive/refs/tags/v1.8.5.tar.gz
+          mkdir -p /tmp/erofs-utils
+          tar -xzf /tmp/erofs-utils.tar.gz -C /tmp/erofs-utils --strip-components=1
+          cd /tmp/erofs-utils
+          ./autogen.sh
+          ./configure --enable-lzma
+          make -j"$(nproc)"
+          sudo make install
+          sudo ldconfig
+          dump.erofs --help 2>&1 | grep -- '--cat'
+
+      - name: Install payload-dumper-go
+        run: |
+          set -euo pipefail
+          V=2.1.0
+          URL="https://github.com/ssut/payload-dumper-go/releases/download/$V/payload-dumper-go_${V}_linux_amd64.tar.gz"
+          curl -fsSL "$URL" -o /tmp/payload-dumper-go.tgz
+          echo "bbbb53a71955c69272afdef7bc7e83a1bb1770f453d0c21dcaf61a3ba0463c11  /tmp/payload-dumper-go.tgz" | sha256sum -c -
+          sudo mkdir -p /opt/payload-dumper-go
+          sudo tar -xzf /tmp/payload-dumper-go.tgz -C /opt/payload-dumper-go
+          BIN=$(find /opt/payload-dumper-go -type f -name 'payload-dumper-go' | head -n 1)
+          test -n "$BIN"
+          sudo chmod +x "$BIN"
+          sudo ln -sf "$BIN" /usr/local/bin/payload-dumper-go
+          payload-dumper-go -h 2>&1 | head -n 3 || true
+
+      - name: Generate pif.prop
+        run: python3 getpif.py --ota "$OTA_URL" --out pif.prop
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pif
+          path: pif.prop
+
+      - name: Commit pif.prop
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pif.prop
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: update pif.prop from OTA"
+            git push
+          fi
