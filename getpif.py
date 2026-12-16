@@ -206,13 +206,15 @@ def ensure_dumper(explicit):
     return str(binary)
 
 
-def dump_images(payload, dumper, workdir):
+def dump_images(source, dumper, workdir):
+    # payload-dumper-go reads the OTA zip in place, so we avoid writing a
+    # second multi-GB payload.bin copy and save disk on CI runners.
     outdir = workdir / "images"
     outdir.mkdir(parents=True, exist_ok=True)
     partitions = "system,vendor,product,system_ext,odm"
     commands = [
-        [dumper, "-o", str(outdir), "-p", partitions, str(payload)],
-        [dumper, "-o", str(outdir), str(payload)],
+        [dumper, "-o", str(outdir), "-p", partitions, str(source)],
+        [dumper, "-o", str(outdir), str(source)],
     ]
     for cmd in commands:
         result = try_run(cmd)
@@ -226,8 +228,9 @@ def dump_images(payload, dumper, workdir):
         else:
             errors = result.stderr.strip().splitlines()
             log("dumper attempt failed: %s" % (errors[-1] if errors else "unknown error"))
-    die("payload-dumper-go could not extract partition images. "
-        "Make sure this is a FULL OTA, not an incremental one.")
+    log("no partition images available (incremental OTA without base images); "
+        "falling back to OTA metadata")
+    return []
 
 
 def image_fs(image):
@@ -296,7 +299,7 @@ def value_for(props, keys, fallback=""):
     return fallback
 
 
-def build_pif(props, metadata, direct_props):
+def build_pif(props, metadata, direct_props, model_override=""):
     for text in direct_props:
         for key, value in parse_props(text).items():
             props.setdefault(key, value)
@@ -316,7 +319,12 @@ def build_pif(props, metadata, direct_props):
         elif name == "DEVICE_INITIAL_SDK_INT":
             extra = metadata.get("sdk-level", "")
         fallback = extra or fp.get(name.lower(), "")
+        if name == "MANUFACTURER" and not fallback:
+            fallback = fp.get("brand", "").capitalize()
         fields[name] = value_for(props, KEYS[name], fallback)
+
+    if model_override:
+        fields["MODEL"] = model_override.strip()
 
     # The fingerprint's product segment is the value PIF expects, even on
     # builds where ro.product.name_for_attestation drops the "_beta" suffix.
@@ -357,6 +365,7 @@ def main():
     source.add_argument("--file", help="path to a local OTA zip")
     parser.add_argument("--out", default="pif.prop", help="output file (default: pif.prop)")
     parser.add_argument("--dumper", help="path to payload-dumper-go")
+    parser.add_argument("--model", default="", help="override MODEL when build.prop is unavailable")
     parser.add_argument("--workdir", help="keep intermediate files here")
     parser.add_argument("--keep", action="store_true", help="do not delete the workdir")
     args = parser.parse_args()
@@ -382,15 +391,17 @@ def main():
         if payload:
             dumper = ensure_dumper(args.dumper)
             use_cat = erofs_cat_supported()
-            for image in dump_images(payload, dumper, workdir):
+            for image in dump_images(zip_path, dumper, workdir):
                 for text in read_props_from_image(image, workdir, use_cat):
                     props.update(parse_props(text))
+                image.unlink(missing_ok=True)
+            payload.unlink(missing_ok=True)
         elif direct_props:
             log("no payload.bin found; using build.prop files inside the zip")
         else:
             die("OTA contains neither payload.bin nor build.prop")
 
-        content = build_pif(props, metadata, direct_props)
+        content = build_pif(props, metadata, direct_props, args.model)
         out = Path(args.out).expanduser()
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(content, encoding="utf-8")
