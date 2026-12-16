@@ -1,24 +1,24 @@
-MANUFACTURER=Infinix
+MANUFACTURER=transsion
 MODEL=Infinix X6853
-FINGERPRINT=Infinix/X6853-OP/Infinix-X6853:16/BP2A.250605.031.A3/301600024:user/release-keys
-BRAND=Infinix
-PRODUCT=X6853-OP
-DEVICE=Infinix-X6853
+FINGERPRINT=transsion/tssi/tssi:16/BP2A.250605.031.A3/301600067:user/release-keys
+BRAND=transsion
+PRODUCT=tssi
+DEVICE=tssi
 RELEASE=16
 ID=BP2A.250605.031.A3
-INCREMENTAL=301600024
+INCREMENTAL=301600067
 TYPE=user
 TAGS=release-keys
 SECURITY_PATCH=2026-10-05
-DEVICE_INITIAL_SDK_INT=36
+DEVICE_INITIAL_SDK_INT=31
 
-ro.build.fingerprint=Infinix/X6853-OP/Infinix-X6853:16/BP2A.250605.031.A3/301600024:user/release-keys
+ro.build.fingerprint=transsion/tssi/tssi:16/BP2A.250605.031.A3/301600067:user/release-keys
 ro.build.id=BP2A.250605.031.A3
-ro.product.device=Infinix-X6853
-ro.product.name=X6853-OP
+ro.product.device=tssi
+ro.product.name=tssi
 ro.build.version.security_patch=2026-10-05
-ro.board.first_api_level=36
-ro.product.first_api_level=36
+ro.board.first_api_level=31
+ro.product.first_api_level=31
 
 spoofBuild=1
 spoofProps=1
