@@ -206,15 +206,18 @@ def ensure_dumper(explicit):
     return str(binary)
 
 
-def dump_images(source, dumper, workdir):
+def dump_images(source, dumper, workdir, base_dir=None):
     # payload-dumper-go reads the OTA zip in place, so we avoid writing a
     # second multi-GB payload.bin copy and save disk on CI runners.
     outdir = workdir / "images"
     outdir.mkdir(parents=True, exist_ok=True)
     partitions = "system,vendor,product,system_ext,odm"
+    prefix = [dumper]
+    if base_dir:
+        prefix += ["-old", str(base_dir)]
     commands = [
-        [dumper, "-o", str(outdir), "-p", partitions, str(source)],
-        [dumper, "-o", str(outdir), str(source)],
+        prefix + ["-o", str(outdir), "-p", partitions, str(source)],
+        prefix + ["-o", str(outdir), str(source)],
     ]
     for cmd in commands:
         result = try_run(cmd)
@@ -365,6 +368,7 @@ def main():
     source.add_argument("--file", help="path to a local OTA zip")
     parser.add_argument("--out", default="pif.prop", help="output file (default: pif.prop)")
     parser.add_argument("--dumper", help="path to payload-dumper-go")
+    parser.add_argument("--base-images", help="directory with base images for an incremental OTA")
     parser.add_argument("--model", default="", help="override MODEL when build.prop is unavailable")
     parser.add_argument("--workdir", help="keep intermediate files here")
     parser.add_argument("--keep", action="store_true", help="do not delete the workdir")
@@ -391,7 +395,10 @@ def main():
         if payload:
             dumper = ensure_dumper(args.dumper)
             use_cat = erofs_cat_supported()
-            for image in dump_images(zip_path, dumper, workdir):
+            base_dir = Path(args.base_images).expanduser().resolve() if args.base_images else None
+            if base_dir and not base_dir.is_dir():
+                die("base images directory not found: %s" % base_dir)
+            for image in dump_images(zip_path, dumper, workdir, base_dir):
                 for text in read_props_from_image(image, workdir, use_cat):
                     props.update(parse_props(text))
                 image.unlink(missing_ok=True)
