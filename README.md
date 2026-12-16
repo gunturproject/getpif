@@ -8,7 +8,7 @@ Alurnya: unduh OTA → ambil `payload.bin` → unpack image `system/vendor/produ
 
 1. Buat repo baru bernama `getpif`, lalu push isi folder ini ke branch `main`.
 2. Buka tab **Actions**, pilih workflow **getpif**, klik **Run workflow**.
-3. Isi `ota_url` kalau mau ganti OTA. Kosongkan untuk memakai URL default.
+3. Isi `ota_url` kalau mau ganti OTA. Kosongkan untuk memakai URL default. Isi `model` kalau OTA tidak punya `build.prop` yang bisa dibaca.
 4. Selesai. File `pif.prop` akan di-commit ke repo dan juga tersedia sebagai artifact.
 
 Workflow juga jalan otomatis tiap hari jam 03:23 UTC. Untuk mengubah jadwal atau URL default, edit `.github/workflows/getpif.yml`.
@@ -35,6 +35,8 @@ Field diambil dari prop generic maupun prop tiap partisi (`ro.product.vendor.*`,
 
 ## Catatan
 
-Harus pakai **full OTA**. Incremental OTA hanya berisi patch dan tidak punya image lengkap, jadi `payload-dumper-go` gagal.
+Untuk **incremental OTA** (seperti OTA Infinix di repo ini), image partisi tidak bisa diekstrak tanpa image dasar. Workflow mengunduh full OTA build sebelumnya, membongkar image `system/vendor/product/system_ext/odm`, lalu memakai `payload-dumper-go -old` untuk menerapkan delta OTA kamu. Dengan begitu `build.prop` asli dari build tujuan bisa dibaca, tanpa menebak `MODEL`, `MANUFACTURER`, atau `first_api_level`.
+
+Input `base_ota_url` bisa diganti lewat input workflow atau repository variable `BASE_OTA_URL`. Kalau pembongkaran gagal, tool masih punya fallback metadata dari `META-INF/com/android/metadata` dan input `model`.
 
 Tool ini hanya membaca properti build publik dari paket OTA. Tidak ada modifikasi sistem, tidak ada flash, tidak ada patch.
