@@ -7,6 +7,10 @@ on:
         description: 'Full OTA zip URL'
         required: false
         default: 'https://android.googleapis.com/packages/ota-api/package/757474ae29e5566b1dbf8970c03011f4687712fc.zip'
+      model:
+        description: 'MODEL value (used when the OTA has no readable build.prop)'
+        required: false
+        default: 'Infinix X6853'
   schedule:
     - cron: '23 3 * * *'
 
@@ -15,6 +19,7 @@ permissions:
 
 env:
   OTA_URL: ${{ inputs.ota_url || vars.OTA_URL || 'https://android.googleapis.com/packages/ota-api/package/757474ae29e5566b1dbf8970c03011f4687712fc.zip' }}
+  MODEL: ${{ inputs.model || vars.MODEL || 'Infinix X6853' }}
 
 jobs:
   build:
@@ -62,7 +67,7 @@ jobs:
           payload-dumper-go -h 2>&1 | head -n 3 || true
 
       - name: Generate pif.prop
-        run: python3 getpif.py --ota "$OTA_URL" --out pif.prop
+        run: python3 getpif.py --ota "$OTA_URL" --model "$MODEL" --out pif.prop
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
