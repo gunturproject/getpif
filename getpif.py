@@ -317,7 +317,7 @@ def build_pif(props, metadata, direct_props, model_override=""):
         elif name == "SECURITY_PATCH":
             extra = metadata.get("post-security-patch-level", "")
         elif name == "DEVICE_INITIAL_SDK_INT":
-            extra = metadata.get("sdk-level", "")
+            extra = metadata.get("post-sdk-level") or metadata.get("sdk-level", "")
         fallback = extra or fp.get(name.lower(), "")
         if name == "MANUFACTURER" and not fallback:
             fallback = fp.get("brand", "").capitalize()
