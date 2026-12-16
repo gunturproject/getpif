@@ -11,6 +11,10 @@ on:
         description: 'MODEL value (used when the OTA has no readable build.prop)'
         required: false
         default: 'Infinix X6853'
+      base_ota_url:
+        description: 'Full OTA of the previous build, needed for the incremental OTA'
+        required: false
+        default: 'https://otachecker.com/download/2692/Infinix-X6853-BP2A.250605.031.A3-301450013-full_OTA.zip'
   schedule:
     - cron: '23 3 * * *'
 
@@ -20,6 +24,7 @@ permissions:
 env:
   OTA_URL: ${{ inputs.ota_url || vars.OTA_URL || 'https://android.googleapis.com/packages/ota-api/package/757474ae29e5566b1dbf8970c03011f4687712fc.zip' }}
   MODEL: ${{ inputs.model || vars.MODEL || 'Infinix X6853' }}
+  BASE_OTA_URL: ${{ inputs.base_ota_url || vars.BASE_OTA_URL || 'https://otachecker.com/download/2692/Infinix-X6853-BP2A.250605.031.A3-301450013-full_OTA.zip' }}
 
 jobs:
   build:
@@ -66,8 +71,20 @@ jobs:
           sudo ln -sf "$BIN" /usr/local/bin/payload-dumper-go
           payload-dumper-go -h 2>&1 | head -n 3 || true
 
+      - name: Unpack base images for the incremental OTA
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/base_ota.zip "$BASE_OTA_URL"
+          if ! payload-dumper-go -o base_images -p system,vendor,product,system_ext,odm /tmp/base_ota.zip; then
+            payload-dumper-go -o base_images /tmp/base_ota.zip
+          fi
+          rm -f /tmp/base_ota.zip
+          find base_images -mindepth 2 -type f \( -name '*.img' -o -name '*.bin' \) -exec mv -t base_images {} +
+          rmdir base_images/*/ 2>/dev/null || true
+          ls -lh base_images
+
       - name: Generate pif.prop
-        run: python3 getpif.py --ota "$OTA_URL" --model "$MODEL" --out pif.prop
+        run: python3 getpif.py --ota "$OTA_URL" --base-images base_images --model "$MODEL" --out pif.prop
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
