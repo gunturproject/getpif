@@ -10,15 +10,15 @@ INCREMENTAL=301600024
 TYPE=user
 TAGS=release-keys
 SECURITY_PATCH=2026-10-05
-DEVICE_INITIAL_SDK_INT=
+DEVICE_INITIAL_SDK_INT=36
 
 ro.build.fingerprint=Infinix/X6853-OP/Infinix-X6853:16/BP2A.250605.031.A3/301600024:user/release-keys
 ro.build.id=BP2A.250605.031.A3
 ro.product.device=Infinix-X6853
 ro.product.name=X6853-OP
 ro.build.version.security_patch=2026-10-05
-ro.board.first_api_level=
-ro.product.first_api_level=
+ro.board.first_api_level=36
+ro.product.first_api_level=36
 
 spoofBuild=1
 spoofProps=1
